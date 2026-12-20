@@ -1,0 +1,111 @@
+@import "tailwindcss";
+
+@theme {
+  --font-sans: "Space Grotesk", ui-sans-serif, system-ui, sans-serif;
+  --font-mono: "JetBrains Mono", ui-monospace, monospace;
+
+  /* ── Orynt brand palette ── */
+  --color-white: #F8FAFC;      /* brand text: every text-white uses this */
+  --color-ink-950: #080B18;    /* background */
+  --color-ink-900: #0d1124;
+  --color-ink-800: #141a33;
+  --color-ink-700: #1d2545;
+  --color-pulse: #8B5CF6;      /* primary purple */
+  --color-electric: #3B82F6;   /* electric blue */
+  --color-trace: #22D3EE;      /* cyan */
+  /* semantic status colors (not brand) */
+  --color-ember: #fb7185;
+  --color-lime: #a3e635;
+
+  --animate-float: float 7s ease-in-out infinite;
+  --animate-blink: blink 1s steps(1) infinite;
+  --animate-shimmer: shimmer 1.6s linear infinite;
+  --animate-orbit: orbit 28s linear infinite;
+  --animate-orbit-rev: orbit-rev 28s linear infinite;
+  --animate-orbit-slow: orbit 70s linear infinite;
+}
+
+@keyframes float {
+  0%, 100% { transform: translateY(0) scale(1); }
+  50% { transform: translateY(-18px) scale(1.04); }
+}
+@keyframes blink { 50% { opacity: 0; } }
+@keyframes shimmer { to { background-position: 200% center; } }
+@keyframes gradient-pan { to { background-position: 200% center; } }
+@keyframes orbit { to { transform: rotate(360deg); } }
+@keyframes orbit-rev { to { transform: rotate(-360deg); } }
+
+html { scroll-behavior: smooth; }
+
+body {
+  margin: 0;
+  min-height: 100vh;
+  color: #cbd5e1;
+  font-family: var(--font-sans);
+  -webkit-font-smoothing: antialiased;
+  /* soft purple/blue corner glows, like the brand artwork */
+  background:
+    radial-gradient(900px 520px at 88% -8%, rgba(139, 92, 246, 0.16), transparent 62%),
+    radial-gradient(800px 520px at -6% 108%, rgba(59, 130, 246, 0.14), transparent 62%),
+    #080B18;
+  background-attachment: fixed;
+}
+
+::selection { background: rgba(139, 92, 246, 0.35); }
+
+/* frosted card surface */
+.glass {
+  background: rgba(20, 26, 51, 0.6);
+  backdrop-filter: blur(14px);
+  -webkit-backdrop-filter: blur(14px);
+  border: 1px solid rgba(255, 255, 255, 0.07);
+}
+
+/* animated gradient text */
+.text-gradient {
+  background: linear-gradient(90deg, #8B5CF6, #3B82F6, #22D3EE, #8B5CF6);
+  background-size: 200% auto;
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+  animation: gradient-pan 6s linear infinite;
+}
+
+/* mouse-following spotlight on cards (see SpotlightCard.jsx) */
+.spotlight::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  opacity: 0;
+  transition: opacity 0.3s;
+  background: radial-gradient(420px circle at var(--mx, 50%) var(--my, 50%), rgba(34, 211, 238, 0.13), transparent 60%);
+}
+.spotlight:hover::before { opacity: 1; }
+
+/* progress bar shimmer */
+.bar-shimmer {
+  background-image: linear-gradient(90deg, #8B5CF6, #22D3EE, #8B5CF6);
+  background-size: 200% auto;
+  animation: shimmer 1.6s linear infinite;
+}
+
+.input {
+  width: 100%;
+  border-radius: 0.75rem;
+  background: rgba(8, 11, 24, 0.6);
+  border: 1px solid rgba(255, 255, 255, 0.09);
+  padding: 0.7rem 0.95rem;
+  color: #F8FAFC;
+  outline: none;
+  transition: border-color 0.2s, box-shadow 0.2s;
+}
+.input::placeholder { color: #64748b; }
+.input:focus {
+  border-color: rgba(139, 92, 246, 0.7);
+  box-shadow: 0 0 0 3px rgba(139, 92, 246, 0.16);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation-duration: 0.01ms !important; animation-iteration-count: 1 !important; }
+}
