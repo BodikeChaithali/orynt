@@ -1,8 +1,10 @@
 import { motion } from "framer-motion";
 import { FileArchive, Trash2 } from "lucide-react";
-import GithubIcon from "./GithubIcon";
+import { useState } from "react";
 import { Link } from "react-router-dom";
 import { formatBytes, timeAgo } from "../lib/format";
+import ConfirmDialog from "./ConfirmDialog";
+import GithubIcon from "./GithubIcon";
 import LanguageBar from "./LanguageBar";
 import SpotlightCard from "./SpotlightCard";
 import StatusPill from "./StatusPill";
@@ -10,6 +12,27 @@ import StatusPill from "./StatusPill";
 export default function RepoCard({ repo, onDelete }) {
   const inProgress = repo.status !== "ready" && repo.status !== "failed";
   const Icon = repo.sourceType === "github" ? GithubIcon : FileArchive;
+
+  const [confirming, setConfirming] = useState(false);
+  const [deleting, setDeleting] = useState(false);
+  const [deleteError, setDeleteError] = useState(null);
+
+  const confirmDelete = async () => {
+    setDeleting(true);
+    setDeleteError(null);
+    try {
+      await onDelete(repo.id); // the card disappears once the parent removes it
+    } catch (err) {
+      setDeleteError(err?.message || "Could not delete this repository. Please try again.");
+      setDeleting(false);
+    }
+  };
+
+  const closeDialog = () => {
+    if (deleting) return;
+    setConfirming(false);
+    setDeleteError(null);
+  };
 
   return (
     <motion.div
@@ -69,13 +92,25 @@ export default function RepoCard({ repo, onDelete }) {
         <div className="mt-5 flex items-center justify-between border-t border-white/5 pt-3 text-xs text-slate-500">
           <span>{timeAgo(repo.createdAt)}</span>
           <button
-            onClick={() => window.confirm(`Delete "${repo.name}"? This removes its indexed data.`) && onDelete(repo.id)}
+            onClick={() => setConfirming(true)}
             className="inline-flex items-center gap-1 rounded-md px-2 py-1 transition hover:bg-ember/10 hover:text-ember"
           >
             <Trash2 size={13} /> Delete
           </button>
         </div>
       </SpotlightCard>
+
+      <ConfirmDialog
+        open={confirming}
+        danger
+        busy={deleting}
+        error={deleteError}
+        title="Delete this repository?"
+        message={`"${repo.name}" and all of its indexed data will be permanently removed. This can't be undone.`}
+        confirmLabel={deleting ? "Deleting…" : "Delete"}
+        onConfirm={confirmDelete}
+        onCancel={closeDialog}
+      />
     </motion.div>
   );
 }
