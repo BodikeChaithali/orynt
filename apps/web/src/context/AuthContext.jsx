@@ -7,14 +7,15 @@ export function AuthProvider({ children }) {
   const [user, setUser] = useState(null);
   const [loading, setLoading] = useState(true);
 
-  // Restore the session on page load
+  // Re-reads the signed-in user (after a name or email change); signs out locally if the session is gone
+  const refresh = useCallback(
+    () => api.get("/auth/me").then((r) => setUser(r.user)).catch(() => setUser(null)),
+    [],
+  );
+
   useEffect(() => {
-    api
-      .get("/auth/me")
-      .then((r) => setUser(r.user))
-      .catch(() => setUser(null))
-      .finally(() => setLoading(false));
-  }, []);
+    refresh().finally(() => setLoading(false));
+  }, [refresh]);
 
   const login = useCallback(async (email, password) => {
     const r = await api.post("/auth/login", { email, password });
@@ -27,7 +28,6 @@ export function AuthProvider({ children }) {
     [],
   );
 
-  // Spends the emailed token and logs the user in
   const verifyEmail = useCallback(async (token) => {
     const r = await api.post("/auth/verify-email", { token });
     setUser(r.user);
@@ -40,8 +40,13 @@ export function AuthProvider({ children }) {
     setUser(null);
   }, []);
 
+  // Used after the account is deleted: the server already cleared the cookie
+  const clearUser = useCallback(() => setUser(null), []);
+
   return (
-    <AuthCtx.Provider value={{ user, loading, login, register, verifyEmail, resendVerification, logout }}>
+    <AuthCtx.Provider
+      value={{ user, loading, login, register, verifyEmail, resendVerification, logout, refresh, clearUser }}
+    >
       {children}
     </AuthCtx.Provider>
   );

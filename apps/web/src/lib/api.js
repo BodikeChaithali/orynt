@@ -24,4 +24,5 @@ export const api = {
   post: (path, body) => request(path, { method: "POST", body: body ? JSON.stringify(body) : undefined }),
   postForm: (path, form) => request(path, { method: "POST", body: form }),
   del: (path) => request(path, { method: "DELETE" }),
+  patch: (path, body) => request(path, { method: "PATCH", body: JSON.stringify(body) }),
 };

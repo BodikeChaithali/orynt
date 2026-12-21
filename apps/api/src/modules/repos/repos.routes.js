@@ -134,6 +134,37 @@ router.get(
   }),
 );
 
+// PATCH /api/repos/:id { name } → rename
+router.patch(
+  "/:id",
+  asyncHandler(async (req, res) => {
+    const { name } = z.object({ name: z.string().trim().min(1, "Name can't be empty").max(100) }).parse(req.body);
+    const [repo] = await query(
+      `UPDATE repositories SET name = $3, updated_at = now()
+       WHERE id = $1 AND user_id = $2 RETURNING ${REPO_COLS}`,
+      [req.params.id, req.user.id, name],
+    );
+    if (!repo) throw new HttpError(404, "Repository not found");
+    res.json({ repo });
+  }),
+);
+
+// POST /api/repos/:id/reindex → pull the latest commits and rebuild (GitHub repos only)
+router.post(
+  "/:id/reindex",
+  asyncHandler(async (req, res) => {
+    const [repo] = await query(
+      `UPDATE repositories SET status = 'queued', progress = 0, error = NULL, updated_at = now()
+       WHERE id = $1 AND user_id = $2 AND source_type = 'github' AND status IN ('ready', 'failed')
+       RETURNING ${REPO_COLS}`,
+      [req.params.id, req.user.id],
+    );
+    if (!repo) throw new HttpError(409, "Only finished GitHub repositories can be re-synced");
+    await ingestQueue.add("ingest", { repositoryId: repo.id });
+    res.status(202).json({ repo });
+  }),
+);
+
 // DELETE /api/repos/:id
 router.delete(
   "/:id",

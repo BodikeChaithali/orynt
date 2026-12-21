@@ -15,10 +15,12 @@ export default function AppShell({ children }) {
         <div className="mx-auto flex max-w-6xl items-center justify-between px-6 py-3.5">
           <Link to="/dashboard"><Logo /></Link>
           <div className="flex items-center gap-3">
-            <span className="hidden text-sm text-slate-400 sm:block">{user?.name}</span>
-            <div className="grid h-8 w-8 place-items-center rounded-full bg-gradient-to-br from-trace to-pulse text-sm font-bold text-ink-950">
-              {user?.name?.[0]?.toUpperCase()}
-            </div>
+            <Link to="/settings" title="Account settings" className="flex items-center gap-3 rounded-xl px-2 py-1 transition hover:bg-white/5">
+              <span className="hidden text-sm text-slate-400 sm:block">{user?.name}</span>
+              <div className="grid h-8 w-8 place-items-center rounded-full bg-gradient-to-br from-trace to-pulse text-sm font-bold text-ink-950">
+                {user?.name?.[0]?.toUpperCase()}
+              </div>
+            </Link>
             <button
               onClick={async () => { await logout(); nav("/"); }}
               className="rounded-lg p-2 text-slate-400 transition hover:bg-white/5 hover:text-white"

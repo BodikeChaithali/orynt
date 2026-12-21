@@ -1,5 +1,5 @@
 import { motion } from "framer-motion";
-import { ArrowLeft, Search } from "lucide-react";
+import { ArrowLeft, Check, Pencil, Search, X } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
 import { Link, useParams } from "react-router-dom";
 import AppShell from "../components/AppShell";
@@ -8,6 +8,54 @@ import SpotlightCard from "../components/SpotlightCard";
 import StatusPill from "../components/StatusPill";
 import { api, ApiError } from "../lib/api";
 import { formatBytes, langColor } from "../lib/format";
+
+function RenameTitle({ repo, onSaved }) {
+  const [editing, setEditing] = useState(false);
+  const [value, setValue] = useState(repo.name);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState(null);
+
+  const save = async (e) => {
+    e.preventDefault();
+    const name = value.trim();
+    if (!name || name === repo.name) return setEditing(false);
+    setBusy(true);
+    setError(null);
+    try {
+      const r = await api.patch(`/repos/${repo.id}`, { name });
+      onSaved(r.repo);
+      setEditing(false);
+    } catch (err) {
+      setError(err instanceof ApiError ? err.message : "Could not rename");
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  if (!editing) {
+    return (
+      <div className="group flex items-center gap-2">
+        <h1 className="text-3xl font-bold text-white">{repo.name}</h1>
+        <button
+          onClick={() => { setValue(repo.name); setError(null); setEditing(true); }}
+          title="Rename"
+          className="rounded-lg p-1.5 text-slate-500 transition hover:bg-white/5 hover:text-trace focus:opacity-100 sm:opacity-0 sm:group-hover:opacity-100"
+        >
+          <Pencil size={16} />
+        </button>
+      </div>
+    );
+  }
+
+  return (
+    <form onSubmit={save} className="flex flex-wrap items-center gap-2">
+      <input className="input !w-72 !py-2 text-lg" value={value} onChange={(e) => setValue(e.target.value)} maxLength={100} autoFocus />
+      <button disabled={busy} title="Save" className="rounded-lg bg-lime/10 p-2 text-lime hover:bg-lime/20 disabled:opacity-50"><Check size={16} /></button>
+      <button type="button" onClick={() => setEditing(false)} title="Cancel" className="rounded-lg p-2 text-slate-400 hover:bg-white/5"><X size={16} /></button>
+      {error && <span className="text-sm text-ember">{error}</span>}
+    </form>
+  );
+}
 
 export default function RepoDetail() {
   const { id } = useParams();
@@ -56,7 +104,7 @@ export default function RepoDetail() {
       {repo && (
         <motion.div initial={{ opacity: 0, y: 14 }} animate={{ opacity: 1, y: 0 }} className="space-y-6">
           <div className="flex flex-wrap items-center gap-4">
-            <h1 className="text-3xl font-bold text-white">{repo.name}</h1>
+            <RenameTitle key={repo.name} repo={repo} onSaved={setRepo} />
             <StatusPill status={repo.status} />
           </div>
 

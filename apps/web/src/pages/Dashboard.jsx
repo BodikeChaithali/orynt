@@ -63,7 +63,7 @@ export default function Dashboard() {
       ) : (
         <motion.div layout className="grid gap-5 md:grid-cols-2">
           <AnimatePresence>
-            {repos.map((r) => <RepoCard key={r.id} repo={r} onDelete={remove} />)}
+            {repos.map((r) => <RepoCard key={r.id} repo={r} onDelete={remove} onChanged={load} />)}
           </AnimatePresence>
         </motion.div>
       )}

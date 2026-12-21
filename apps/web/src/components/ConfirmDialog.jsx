@@ -17,6 +17,7 @@ export default function ConfirmDialog({
   danger = false,
   busy = false,
   error = null,
+  children,
   onConfirm,
   onCancel,
 }) {
@@ -65,6 +66,8 @@ export default function ConfirmDialog({
                 {message && <p className="mt-1.5 text-sm leading-relaxed text-slate-400">{message}</p>}
               </div>
             </div>
+
+            {children && <div className="mt-4">{children}</div>}
 
             {error && (
               <p className="mt-4 rounded-lg border border-ember/20 bg-ember/5 p-3 text-sm text-ember">{error}</p>

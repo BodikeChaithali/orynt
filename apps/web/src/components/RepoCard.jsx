@@ -1,5 +1,6 @@
 import { motion } from "framer-motion";
-import { FileArchive, Trash2 } from "lucide-react";
+import { FileArchive, RefreshCw, Trash2 } from "lucide-react";
+import { api } from "../lib/api";
 import { useState } from "react";
 import { Link } from "react-router-dom";
 import { formatBytes, timeAgo } from "../lib/format";
@@ -9,13 +10,27 @@ import LanguageBar from "./LanguageBar";
 import SpotlightCard from "./SpotlightCard";
 import StatusPill from "./StatusPill";
 
-export default function RepoCard({ repo, onDelete }) {
+export default function RepoCard({ repo, onDelete, onChanged }) {
   const inProgress = repo.status !== "ready" && repo.status !== "failed";
   const Icon = repo.sourceType === "github" ? GithubIcon : FileArchive;
 
   const [confirming, setConfirming] = useState(false);
   const [deleting, setDeleting] = useState(false);
   const [deleteError, setDeleteError] = useState(null);
+  const [syncing, setSyncing] = useState(false);
+  const canSync = repo.sourceType === "github" && (repo.status === "ready" || repo.status === "failed");
+
+  const resync = async () => {
+    setSyncing(true);
+    try {
+      await api.post(`/repos/${repo.id}/reindex`);
+    } catch {
+      /* the reload below shows the real state */
+    } finally {
+      setSyncing(false);
+      onChanged?.();
+    }
+  };
 
   const confirmDelete = async () => {
     setDeleting(true);
@@ -91,12 +106,24 @@ export default function RepoCard({ repo, onDelete }) {
 
         <div className="mt-5 flex items-center justify-between border-t border-white/5 pt-3 text-xs text-slate-500">
           <span>{timeAgo(repo.createdAt)}</span>
-          <button
-            onClick={() => setConfirming(true)}
-            className="inline-flex items-center gap-1 rounded-md px-2 py-1 transition hover:bg-ember/10 hover:text-ember"
-          >
-            <Trash2 size={13} /> Delete
-          </button>
+          <div className="flex items-center gap-1">
+            {canSync && (
+              <button
+                onClick={resync}
+                disabled={syncing}
+                title="Pull the latest commits and re-index"
+                className="inline-flex items-center gap-1 rounded-md px-2 py-1 transition hover:bg-trace/10 hover:text-trace disabled:opacity-50"
+              >
+                <RefreshCw size={13} className={syncing ? "animate-spin" : ""} /> Re-sync
+              </button>
+            )}
+            <button
+              onClick={() => setConfirming(true)}
+              className="inline-flex items-center gap-1 rounded-md px-2 py-1 transition hover:bg-ember/10 hover:text-ember"
+            >
+              <Trash2 size={13} /> Delete
+            </button>
+          </div>
         </div>
       </SpotlightCard>
 

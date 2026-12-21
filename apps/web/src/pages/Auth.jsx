@@ -129,6 +129,11 @@ export default function Auth({ mode }) {
               {!isLogin && <input className="input" placeholder="Your name" value={form.name} onChange={set("name")} required />}
               <input className="input" type="email" placeholder="Email" value={form.email} onChange={set("email")} required />
               <input className="input" type="password" placeholder="Password (min 8 characters)" value={form.password} onChange={set("password")} required />
+              {isLogin && (
+                <div className="text-right">
+                  <Link to="/forgot-password" className="text-xs text-slate-500 hover:text-trace">Forgot password?</Link>
+                </div>
+              )}
 
               {error && (
                 <motion.p initial={{ opacity: 0, y: -6 }} animate={{ opacity: 1, y: 0 }} className="rounded-lg border border-ember/20 bg-ember/5 p-3 text-sm text-ember">

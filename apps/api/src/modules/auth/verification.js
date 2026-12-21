@@ -32,7 +32,7 @@ export async function consumeVerification(token) {
   if (!row) return null;
 
   const [user] = await query(
-    `UPDATE users SET email_verified_at = now() WHERE id = $1 RETURNING id, name, email`,
+    `UPDATE users SET email_verified_at = now() WHERE id = $1 RETURNING id, name, email, token_version`,
     [row.user_id],
   );
   return user ?? null;
