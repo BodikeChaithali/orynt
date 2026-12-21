@@ -21,17 +21,30 @@ export function AuthProvider({ children }) {
     setUser(r.user);
   }, []);
 
-  const register = useCallback(async (name, email, password) => {
-    const r = await api.post("/auth/register", { name, email, password });
+  // Registering does NOT log in: the person must verify their email first
+  const register = useCallback(
+    (name, email, password) => api.post("/auth/register", { name, email, password }),
+    [],
+  );
+
+  // Spends the emailed token and logs the user in
+  const verifyEmail = useCallback(async (token) => {
+    const r = await api.post("/auth/verify-email", { token });
     setUser(r.user);
   }, []);
+
+  const resendVerification = useCallback((email) => api.post("/auth/resend-verification", { email }), []);
 
   const logout = useCallback(async () => {
     await api.post("/auth/logout");
     setUser(null);
   }, []);
 
-  return <AuthCtx.Provider value={{ user, loading, login, register, logout }}>{children}</AuthCtx.Provider>;
+  return (
+    <AuthCtx.Provider value={{ user, loading, login, register, verifyEmail, resendVerification, logout }}>
+      {children}
+    </AuthCtx.Provider>
+  );
 }
 
 export function useAuth() {

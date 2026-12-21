@@ -8,7 +8,7 @@ services:
       POSTGRES_PASSWORD: orynt
       POSTGRES_DB: orynt
     ports:
-      - "127.0.0.1:5433:5432"   # postgres
+      - "127.0.0.1:5433:5432"
     volumes:
       - pgdata:/var/lib/postgresql/data
     healthcheck:
@@ -23,9 +23,18 @@ services:
     restart: unless-stopped
     command: ["redis-server", "--appendonly", "yes"]
     ports:
-      - "127.0.0.1:6379:6379"   # redis
+      - "127.0.0.1:6379:6379"
     volumes:
       - redisdata:/data
+
+  # Local fake inbox: catches every email Orynt sends. Open http://localhost:8025
+  mailpit:
+    image: axllent/mailpit:latest
+    container_name: orynt-mailpit
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:1025:1025"   # SMTP (the API sends here)
+      - "127.0.0.1:8025:8025"   # web inbox
 
 volumes:
   pgdata:
