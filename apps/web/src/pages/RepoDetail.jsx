@@ -138,7 +138,7 @@ export default function RepoDetail() {
                     <input className="input !py-2 !pl-9 text-sm" placeholder="Filter files…" value={search} onChange={(e) => setSearch(e.target.value)} />
                   </div>
                 </div>
-                <div className="max-h-[420px] overflow-auto rounded-lg">
+                <div className="max-h-[420px] overflow-auto rounded-lg pr-1">
                   <table className="w-full text-left font-mono text-xs">
                     <thead className="sticky top-0 bg-ink-800 text-slate-500">
                       <tr><th className="p-2.5 font-medium">Path</th><th className="p-2.5 text-right font-medium">Lines</th><th className="p-2.5 text-right font-medium">Size</th></tr>
