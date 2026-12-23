@@ -19,6 +19,22 @@ const WASM = {
 
 export const GRAMMARS = Object.keys(WASM);
 
+/** File extension → grammar. JSX is part of the JavaScript grammar. */
+const EXT = {
+  ".js": "javascript", ".jsx": "javascript", ".mjs": "javascript", ".cjs": "javascript",
+  ".ts": "typescript", ".mts": "typescript", ".cts": "typescript",
+  ".tsx": "tsx",
+  ".py": "python", ".pyi": "python",
+};
+
+export const SUPPORTED_EXTENSIONS = Object.keys(EXT);
+
+/** The grammar for a file path, or null when Orynt has no parser for it. */
+export function grammarFor(filePath) {
+  const m = /\.[^./\\]+$/.exec(String(filePath).toLowerCase());
+  return m ? EXT[m[0]] ?? null : null;
+}
+
 /** Finds node_modules/tree-sitter-wasms/out, even when npm hoists it to the monorepo root. */
 function wasmDir() {
   let dir = path.dirname(fileURLToPath(import.meta.url));
@@ -39,23 +55,26 @@ const parsers = new Map();
 export function getParser(grammar) {
   if (!WASM[grammar]) return Promise.reject(new Error(`No grammar named "${grammar}"`));
   if (!parsers.has(grammar)) {
-    parsers.set(
-      grammar,
-      (async () => {
-        initPromise ??= Parser.init(); // loads the WASM runtime once
-        await initPromise;
+    const promise = (async () => {
+      // loads the WASM runtime once; a failed init is forgotten so a later call can retry
+      initPromise ??= Parser.init().catch((err) => {
+        initPromise = null;
+        throw err;
+      });
+      await initPromise;
 
-        const Language = getLanguageClass(); // available only now, after init
-        if (!Language?.load) throw new Error("web-tree-sitter: Language class not found after init()");
+      const Language = getLanguageClass(); // available only now, after init
+      if (!Language?.load) throw new Error("web-tree-sitter: Language class not found after init()");
 
-        const language = await Language.load(path.join(wasmDir(), WASM[grammar]));
-        const parser = new Parser();
-        parser.setLanguage(language);
-        // never let one pathological file stall the worker
-        if (typeof parser.setTimeoutMicros === "function") parser.setTimeoutMicros(10_000_000);
-        return parser;
-      })(),
-    );
+      const language = await Language.load(path.join(wasmDir(), WASM[grammar]));
+      const parser = new Parser();
+      parser.setLanguage(language);
+      // never let one pathological file stall the worker
+      if (typeof parser.setTimeoutMicros === "function") parser.setTimeoutMicros(10_000_000);
+      return parser;
+    })();
+    promise.catch(() => parsers.delete(grammar)); // a failed load is not cached forever
+    parsers.set(grammar, promise);
   }
   return parsers.get(grammar);
 }
