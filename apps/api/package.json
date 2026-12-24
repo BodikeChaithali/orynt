@@ -9,7 +9,9 @@
     "migrate": "node src/db/migrate.js",
     "intel:check": "node src/modules/intelligence/check-treesitter.js",
     "intel:parse-check": "node src/modules/intelligence/check-parse.js",
-    "intel:parse-dir": "node src/modules/intelligence/parse-dir.js"
+    "intel:parse-dir": "node src/modules/intelligence/parse-dir.js",
+    "intel:extract-check": "node src/modules/intelligence/check-extract.js",
+    "intel:extract-dir": "node src/modules/intelligence/extract-dir.js"
   },
   "dependencies": {
     "adm-zip": "^0.6.1",
