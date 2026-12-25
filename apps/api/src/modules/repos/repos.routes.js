@@ -20,6 +20,7 @@ const REPO_COLS = `
   commit_sha AS "commitSha", status, progress, error,
   file_count AS "fileCount", total_bytes::float8 AS "totalBytes",
   language_stats AS "languageStats",
+  symbol_count AS "symbolCount", chunk_count AS "chunkCount", import_count AS "importCount",
   created_at AS "createdAt", updated_at AS "updatedAt"`;
 
 const GITHUB_RE = /^https:\/\/github\.com\/([A-Za-z0-9_.-]+)\/([A-Za-z0-9_.-]+?)(?:\.git)?\/?$/;

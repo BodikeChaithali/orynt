@@ -3,6 +3,7 @@ import { ArrowLeft, Check, Pencil, Search, X } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
 import { Link, useParams } from "react-router-dom";
 import AppShell from "../components/AppShell";
+import CodeIntelligence from "../components/CodeIntelligence";
 import LanguageBar from "../components/LanguageBar";
 import SpotlightCard from "../components/SpotlightCard";
 import StatusPill from "../components/StatusPill";
@@ -63,6 +64,7 @@ export default function RepoDetail() {
   const [files, setFiles] = useState([]);
   const [search, setSearch] = useState("");
   const [error, setError] = useState(null);
+  const [reloadKey, setReloadKey] = useState(0);
 
   useEffect(() => {
     let alive = true;
@@ -85,12 +87,21 @@ export default function RepoDetail() {
     };
     tick();
     return () => { alive = false; clearTimeout(timer); };
-  }, [id]);
+  }, [id, reloadKey]);
+
+  // Starts a re-analysis, then restarts polling so progress shows live
+  const rebuild = async () => {
+    await api.post(`/repos/${id}/reanalyze`);
+    setFiles([]);
+    setReloadKey((k) => k + 1);
+  };
 
   const filtered = useMemo(() => {
     const q = search.toLowerCase();
     return files.filter((f) => f.path.toLowerCase().includes(q)).slice(0, 300);
   }, [files, search]);
+
+  const inProgress = repo && repo.status !== "ready" && repo.status !== "failed";
 
   return (
     <AppShell>
@@ -108,14 +119,25 @@ export default function RepoDetail() {
             <StatusPill status={repo.status} />
           </div>
 
+          {inProgress && (
+            <div>
+              <div className="h-1.5 overflow-hidden rounded-full bg-white/5">
+                <motion.div className="bar-shimmer h-full rounded-full" animate={{ width: `${Math.max(repo.progress, 6)}%` }} transition={{ duration: 0.6 }} />
+              </div>
+              <p className="mt-2 text-xs text-slate-500">Building code intelligence… {repo.progress}%</p>
+            </div>
+          )}
+
           {repo.status === "failed" && <p className="rounded-xl border border-ember/20 bg-ember/5 p-4 text-ember">{repo.error}</p>}
 
           {repo.status === "ready" && (
             <>
-              <div className="grid gap-4 sm:grid-cols-3">
+              <div className="grid gap-4 sm:grid-cols-3 lg:grid-cols-5">
                 {[
                   ["Files indexed", repo.fileCount.toLocaleString()],
                   ["Source size", formatBytes(repo.totalBytes)],
+                  ["Symbols", (repo.symbolCount ?? 0).toLocaleString()],
+                  ["Chunks", (repo.chunkCount ?? 0).toLocaleString()],
                   ["Commit", repo.commitSha ? repo.commitSha.slice(0, 7) : "—"],
                 ].map(([k, v]) => (
                   <SpotlightCard key={k} className="p-5">
@@ -129,6 +151,8 @@ export default function RepoDetail() {
                 <h2 className="mb-4 font-semibold text-white">Language breakdown</h2>
                 <LanguageBar stats={repo.languageStats} showLegend />
               </SpotlightCard>
+
+              <CodeIntelligence repo={repo} onRebuild={rebuild} />
 
               <SpotlightCard className="p-6">
                 <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
@@ -161,7 +185,7 @@ export default function RepoDetail() {
               </SpotlightCard>
 
               <div className="rounded-2xl border border-dashed border-pulse/30 bg-pulse/5 p-6 text-sm text-slate-400">
-                🧠 <b className="text-pulse">Next up:</b> Tree-sitter parsing will turn these files into symbols, chunks and a dependency graph.
+                🧠 <b className="text-pulse">Next up:</b> embeddings and hybrid search will turn these chunks into answers with citations.
               </div>
             </>
           )}

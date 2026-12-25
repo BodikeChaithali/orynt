@@ -99,6 +99,7 @@ export default function RepoCard({ repo, onDelete, onChanged }) {
             <div className="mb-3 flex gap-5 text-sm">
               <span><b className="text-white">{repo.fileCount.toLocaleString()}</b> <span className="text-slate-500">files</span></span>
               <span><b className="text-white">{formatBytes(repo.totalBytes)}</b> <span className="text-slate-500">source</span></span>
+              <span><b className="text-white">{(repo.symbolCount ?? 0).toLocaleString()}</b> <span className="text-slate-500">symbols</span></span>
             </div>
             <LanguageBar stats={repo.languageStats} />
           </div>
