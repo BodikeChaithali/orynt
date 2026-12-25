@@ -11,7 +11,9 @@
     "intel:parse-check": "node src/modules/intelligence/check-parse.js",
     "intel:parse-dir": "node src/modules/intelligence/parse-dir.js",
     "intel:extract-check": "node src/modules/intelligence/check-extract.js",
-    "intel:extract-dir": "node src/modules/intelligence/extract-dir.js"
+    "intel:extract-dir": "node src/modules/intelligence/extract-dir.js",
+    "intel:chunk-check": "node src/modules/intelligence/check-chunk.js",
+    "intel:chunk-dir": "node src/modules/intelligence/chunk-dir.js"
   },
   "dependencies": {
     "adm-zip": "^0.6.1",
