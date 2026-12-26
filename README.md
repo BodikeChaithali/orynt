@@ -6,12 +6,12 @@
 
 ### 🧭 Never lose your way in a codebase.
 
-AI-powered codebase intelligence: import a repo, map it, and (soon) ask it anything with evidence.
+AI-powered codebase intelligence: import a repository, map its symbols, imports and structure, and trace every line back to its source.
 
-![Status](https://img.shields.io/badge/status-step%201%20complete-22D3EE?style=for-the-badge&labelColor=080B18)
 ![Node](https://img.shields.io/badge/node-%E2%89%A520-8B5CF6?style=for-the-badge&labelColor=080B18)
 ![React](https://img.shields.io/badge/react-vite-3B82F6?style=for-the-badge&labelColor=080B18)
-![Postgres](https://img.shields.io/badge/postgres-pgvector-22D3EE?style=for-the-badge&labelColor=080B18)
+![Tree-sitter](https://img.shields.io/badge/parser-tree--sitter-22D3EE?style=for-the-badge&labelColor=080B18)
+![Postgres](https://img.shields.io/badge/postgres-pgvector-8B5CF6?style=for-the-badge&labelColor=080B18)
 
 </div>
 
@@ -19,7 +19,7 @@ AI-powered codebase intelligence: import a repo, map it, and (soon) ask it anyth
 
 ## 🗺️ Table of contents
 
-[The map](#-the-big-picture) · [What works](#-what-works-today) · [How an import flows](#-how-an-import-flows) · [Data model](#-data-model) · [Code map](#-code-map) · [Run it](#-run-it) · [API](#-api-reference) · [Security](#-security-map) · [Troubleshooting](#-troubleshooting) · [Roadmap](#-roadmap)
+[The big picture](#-the-big-picture) · [Features](#-features) · [How an import flows](#-how-an-import-flows) · [Code intelligence](#-code-intelligence) · [Data model](#-data-model) · [Code map](#-code-map) · [Run it](#-run-it) · [Developer checks](#-developer-checks) · [API](#-api-reference) · [Security](#-security) · [Troubleshooting](#-troubleshooting) · [Roadmap](#-roadmap)
 
 ---
 
@@ -28,13 +28,15 @@ AI-powered codebase intelligence: import a repo, map it, and (soon) ask it anyth
 ```mermaid
 flowchart LR
     U(["👩‍💻 You"]) --> W["🖥️ React app<br/>Vite · Tailwind · Framer Motion<br/>:5173"]
-    W -- "/api (proxied)" --> A["⚙️ Express API<br/>auth · repos · health<br/>:4000"]
+    W -- "/api (proxied)" --> A["⚙️ Express API<br/>auth · account · repos · intelligence<br/>:4000"]
     A --> P[("🐘 PostgreSQL + pgvector<br/>:5433")]
     A -- "adds jobs" --> R[("🔴 Redis + BullMQ<br/>:6379")]
-    R -- "delivers jobs" --> K["👷 Ingest worker<br/>clone · unzip · scan"]
+    R -- "delivers jobs" --> K["👷 Ingest worker<br/>clone · unzip · scan · parse"]
+    K --> TS["🌳 Tree-sitter (WASM)<br/>JS · TS · TSX · Python"]
     K --> P
     K --> S[["📁 storage/repos<br/>cloned source"]]
-    A -. "health check" .-> F["🧠 FastAPI AI service<br/>:8000<br/>(chat, embeddings soon)"]
+    A -- "verification and<br/>security emails" --> M["✉️ SMTP<br/>Mailpit locally"]
+    A -. "health check" .-> F["🧠 FastAPI AI service<br/>:8000"]
     F -.-> P
 
     classDef ui fill:#1d2545,stroke:#8B5CF6,color:#F8FAFC
@@ -42,27 +44,32 @@ flowchart LR
     classDef data fill:#0d1124,stroke:#22D3EE,color:#F8FAFC
     classDef ai fill:#141a33,stroke:#8B5CF6,color:#F8FAFC,stroke-dasharray: 5 5
     class W ui
-    class A,K api
-    class P,R,S data
+    class A,K,TS api
+    class P,R,S,M data
     class F ai
 ```
 
-The API never does slow work itself. It saves the request, drops a job on the queue and answers at once. The worker is a separate process, so heavy parsing and embedding later won't slow the API down.
+The API never does slow work itself. It saves the request, puts a job on the queue and answers at once. The worker is a separate process that does the cloning, scanning and parsing, so heavy analysis never slows the API.
 
 ---
 
-## ✨ What works today
+## ✨ Features
 
 | | Feature | Details |
 |---|---|---|
-| 🔐 | **Authentication** | Register, login, logout, session restore. bcrypt, JWT in an httpOnly cookie, rate limiting |
-| 📦 | **Repository import** | Public GitHub repos (URL + optional branch) or ZIP upload |
-| ⚡ | **Background pipeline** | Redis queue and a separate worker: clone or extract, scan, save |
-| 🔍 | **File intelligence** | Language, line count, size and a SHA-256 hash per file |
-| 📊 | **Dashboard** | Live progress, language bars, searchable file inventory |
-| 🗑️ | **In-app dialogs** | A reusable `ConfirmDialog`, so there are never native browser pop-ups |
-| 🎨 | **Orynt branding** | Animated logo, splash screen, orbiting hero, living dependency-graph background |
-| 🩺 | **Health panel** | Live status of API, Postgres, Redis and the AI service |
+| 🔐 | **Accounts** | Register with **email verification**, sign in, forgot and reset password, session restore |
+| ⚙️ | **Account settings** | Update name, change password, change email (confirmed at the new address, warning sent to the old one), sign out of all devices, delete account |
+| 📦 | **Repository import** | Public GitHub repos (URL and optional branch) or ZIP upload |
+| 🔄 | **Re-sync and rename** | Pull the latest commits of a GitHub repo, rename any repository |
+| ⚡ | **Background pipeline** | Redis queue and a separate worker: clone or extract, scan, parse, save |
+| 🌳 | **Code intelligence** | Tree-sitter extracts functions, classes, methods, types and imports from JavaScript, TypeScript and Python |
+| ✂️ | **Semantic chunking** | Files are cut along symbol boundaries into chunks with exact line ranges |
+| 📍 | **Line references** | Every symbol, import and chunk stores its file path and line numbers |
+| ♻️ | **Incremental indexing** | Only files whose content changed are re-analyzed |
+| 🔎 | **Symbol explorer** | Search and filter symbols, click one to see its exact source lines |
+| 📊 | **Dashboard** | Live progress, language bars, file inventory, symbol and chunk counts |
+| 🎨 | **Branding** | Animated logo, splash screen, orbiting hero, dependency-graph background, in-app dialogs |
+| 🩺 | **Health panel** | Live status of the API, Postgres, Redis and the AI service |
 
 ---
 
@@ -77,15 +84,15 @@ stateDiagram-v2
     queued --> extracting: ZIP source
     cloning --> scanning
     extracting --> scanning
-    scanning --> ready: files saved
+    scanning --> parsing: file inventory saved
+    parsing --> ready: symbols, imports and chunks saved
     cloning --> failed
     extracting --> failed
     scanning --> failed
+    parsing --> failed
     ready --> [*]
     failed --> [*]
 ```
-
-> The database already reserves `parsing` and `indexing` states. Step 2 and Step 3 slot in between `scanning` and `ready`.
 
 ### Who talks to whom
 
@@ -108,9 +115,11 @@ sequenceDiagram
     Q->>W: Deliver job
     W->>DB: status cloning
     W->>W: git clone --depth 100
-    W->>DB: status scanning
-    W->>W: Walk files, hash, count lines
-    W->>DB: Save files and set status ready
+    W->>DB: status scanning, upsert file inventory
+    W->>DB: status parsing
+    W->>W: Tree-sitter: symbols, imports, chunks
+    W->>DB: Save results in batches, resolve imports
+    W->>DB: status ready, store totals
     loop every 1.5 seconds
         UI->>API: GET /api/repos
         API-->>UI: progress and status
@@ -135,33 +144,73 @@ flowchart TD
 
 ---
 
+## 🌳 Code intelligence
+
+Orynt uses **Tree-sitter**, a real parser, instead of regular expressions. It builds a syntax tree, keeps working on files with syntax errors, and reports exact line numbers. The WASM build is used, so nothing needs a C++ compiler.
+
+```mermaid
+flowchart LR
+    FILE["📄 source file"] --> CLEAN["cleanSource<br/>strip BOM and NUL bytes"]
+    CLEAN --> PARSE["🌳 Tree-sitter parse"]
+    PARSE --> EX["extractors<br/>JS/TS · Python"]
+    EX --> SYM["symbols"]
+    EX --> IMP["imports"]
+    SYM --> CH["✂️ chunker<br/>cuts along symbol boundaries"]
+    CH --> CK["chunks with line ranges"]
+    SYM --> DB[("PostgreSQL")]
+    IMP --> RES["resolve imports<br/>to repo files"] --> DB
+    CK --> DB
+```
+
+| Extracted | Details |
+|---|---|
+| **Symbols** | functions, arrow functions, classes, methods, interfaces, types, enums, namespaces, constants, `export default`, CommonJS exports, Python decorators and docstrings. Each has a qualified name (`UserService.create`), signature, doc, exported and async flags, and a start and end line |
+| **Imports** | `import`, `require()`, dynamic `import()`, `export … from`, Python `import` and `from … import` (including relative imports). Relative imports are resolved to the repo file they point at |
+| **Chunks** | One chunk per symbol (with its leading comment), a module-level chunk for imports and top-level code, large classes split into header and members, long functions windowed with overlap, tiny neighbours merged. Limits: 3,200 characters and 150 lines |
+| **Other files** | Markdown (split at headings), SQL, Go, config and files that fail to parse get line-based chunks. Data files (JSON, XML) are skipped |
+
+**Incremental indexing.** Each file's content hash is stored. A re-sync analyzes only files that changed (or all of them when the parser version is bumped), and deleting a file removes its symbols, imports and chunks by cascade.
+
+**Keyword search ready.** Chunks carry a `tsvector` column with a GIN index, so keyword search works today and combines with vector search later.
+
+**Limits to know about:** extraction covers top-level symbols and class members (not functions nested inside functions), and TypeScript path aliases such as `@/components` are not resolved yet.
+
+---
+
 ## 🧬 Data model
 
 ```mermaid
 erDiagram
     USERS ||--o{ REPOSITORIES : owns
+    USERS ||--o{ EMAIL_VERIFICATION_TOKENS : has
+    USERS ||--o{ PASSWORD_RESET_TOKENS : has
+    USERS ||--o{ EMAIL_CHANGE_TOKENS : has
     REPOSITORIES ||--o{ REPOSITORY_FILES : contains
+    REPOSITORY_FILES ||--o{ CODE_SYMBOLS : defines
+    REPOSITORY_FILES ||--o{ CODE_IMPORTS : declares
+    REPOSITORY_FILES ||--o{ CODE_CHUNKS : split_into
+    CODE_SYMBOLS ||--o{ CODE_SYMBOLS : parent_of
 
     USERS {
         uuid id PK
         text name
         text email UK
         text password_hash
-        timestamptz created_at
+        timestamptz email_verified_at
+        int token_version "revokes old sessions"
     }
     REPOSITORIES {
         uuid id PK
         uuid user_id FK
         text name
         text source_type "github or zip"
-        text source_url
-        text branch
-        text commit_sha
         text status "queued to ready or failed"
         int progress
-        text error
+        text commit_sha
         int file_count
-        bigint total_bytes
+        int symbol_count
+        int chunk_count
+        int import_count
         jsonb language_stats
     }
     REPOSITORY_FILES {
@@ -169,33 +218,96 @@ erDiagram
         uuid repository_id FK
         text path
         text language
-        int size_bytes
         int line_count
         text content_hash "powers incremental indexing"
+        text parsed_hash
+        int parse_version
+        text parse_error
+    }
+    CODE_SYMBOLS {
+        uuid id PK
+        uuid file_id FK
+        uuid parent_id "class of a method"
+        text name
+        text qualified_name
+        text kind
+        text signature
+        text doc
+        boolean is_exported
+        boolean is_async
+        int start_line
+        int end_line
+    }
+    CODE_IMPORTS {
+        uuid id PK
+        uuid file_id FK
+        text kind
+        text source
+        jsonb names
+        text resolved_path "repo file it points to"
+        int line
+    }
+    CODE_CHUNKS {
+        uuid id PK
+        uuid file_id FK
+        uuid symbol_id
+        int chunk_index
+        text kind
+        text title
+        int start_line
+        int end_line
+        text content
+        text content_hash "reuses embeddings later"
+        tsvector tsv
+    }
+    EMAIL_VERIFICATION_TOKENS {
+        uuid id PK
+        text token_hash UK
+        timestamptz expires_at
+    }
+    PASSWORD_RESET_TOKENS {
+        uuid id PK
+        text token_hash UK
+        timestamptz expires_at
+    }
+    EMAIL_CHANGE_TOKENS {
+        uuid id PK
+        text new_email
+        text token_hash UK
+        timestamptz expires_at
     }
 ```
+
+Migrations live in `apps/api/src/db/migrations/` and run in order with `npm run migrate`.
 
 ---
 
 ## 🧭 Code map
 
-### Backend request path
+### Backend
 
 ```mermaid
 flowchart LR
     S["server.js<br/>starts :4000"] --> APP["app.js<br/>helmet · cors · cookies · logging"]
-    APP --> AR["auth.routes.js<br/>register · login · logout · me"]
-    APP --> RR["repos.routes.js<br/>list · import · files · delete"]
-    AR --> TK["token.js<br/>JWT cookie"]
-    RR --> MW["middleware/auth.js<br/>requireAuth"]
+    APP --> AR["auth.routes.js<br/>register · verify · login · reset"]
+    APP --> ACC["account.routes.js<br/>profile · password · email · delete"]
+    APP --> RR["repos.routes.js<br/>list · import · rename · re-sync"]
+    APP --> IR["intelligence.routes.js<br/>symbols · imports · chunks · code"]
+    AR --> TK["token.js<br/>versioned JWT cookie"]
+    AR --> VF["verification.js · account-tokens.js<br/>hashed single-use tokens"]
+    VF --> ML["mail/mailer.js<br/>branded emails"]
     RR --> QU["queue/queue.js<br/>repo-ingest"]
-    AR & RR --> POOL["db/pool.js"]
-    APP --> ERR["middleware/error.js<br/>one error format"]
     QU --> WK["workers/ingest.worker.js"]
     WK --> GH["ingestion/github.js"]
     WK --> ZP["ingestion/zip.js"]
     WK --> WL["ingestion/walker.js"]
-    WK --> POOL
+    WK --> INV["intelligence/inventory.js"]
+    WK --> PL["intelligence/pipeline.js"]
+    PL --> AN["analyze.js"]
+    AN --> LG["languages.js · parse.js"]
+    AN --> EXT["extract-javascript.js · extract-python.js"]
+    AN --> CHK["chunker.js"]
+    PL --> RS["resolve.js"]
 ```
 
 ### Frontend
@@ -205,12 +317,14 @@ flowchart TD
     M["main.jsx"] --> AP["AuthContext<br/>session restore"]
     AP --> APP["App.jsx<br/>routes"]
     APP --> LA["Landing<br/>splash · orbiting hero"]
-    APP --> AU["Auth<br/>login and register"]
+    APP --> AU["Auth · VerifyEmail · ForgotPassword<br/>ResetPassword · ConfirmEmailChange"]
     APP --> PR{"ProtectedRoute"}
     PR --> DA["Dashboard<br/>repo list, live polling"]
-    PR --> RD["RepoDetail<br/>stats · file table"]
+    PR --> SE["Settings<br/>profile · email · password · sessions · delete"]
+    PR --> RD["RepoDetail<br/>stats · file table · rename"]
     DA --> RC["RepoCard"] --> CD["ConfirmDialog"]
-    DA --> IM["ImportModal<br/>GitHub / ZIP tabs"]
+    DA --> IM["ImportModal"]
+    RD --> CI["CodeIntelligence<br/>symbol search and code viewer"]
 ```
 
 ### Folder tree
@@ -218,26 +332,32 @@ flowchart TD
 ```
 orynt/
 ├── package.json              # npm workspaces + shortcut scripts
-├── docker-compose.yml        # PostgreSQL (pgvector) and Redis
+├── docker-compose.yml        # PostgreSQL (pgvector), Redis, Mailpit
 ├── docs/logo.svg
 └── apps/
     ├── api/src/
     │   ├── config/           # env validation, storage paths
     │   ├── db/               # pool, migration runner, migrations/*.sql
     │   ├── queue/            # BullMQ queue + Redis connection
-    │   ├── middleware/       # auth guard, error handling
-    │   ├── modules/auth/     # token helpers, auth routes
-    │   ├── modules/repos/    # routes + ingestion/{github,zip,walker}
+    │   ├── middleware/       # auth guard (checks session version), error handling
+    │   ├── modules/
+    │   │   ├── auth/         # register, verify, login, reset, tokens
+    │   │   ├── account/      # profile, password, email change, delete
+    │   │   ├── mail/         # SMTP transport and branded templates
+    │   │   ├── repos/        # routes + ingestion/{github,zip,walker}
+    │   │   └── intelligence/ # Tree-sitter engine (see below) + routes
     │   ├── workers/          # ingest.worker.js (separate process)
     │   ├── app.js
     │   └── server.js
     ├── ai-service/app/       # FastAPI: config.py, main.py (/health)
     └── web/src/
-        ├── components/       # Logo, Intro, GraphBackground, ConfirmDialog, RepoCard, ...
-        ├── pages/            # Landing, Auth, Dashboard, RepoDetail
+        ├── components/       # Logo, Intro, GraphBackground, ConfirmDialog, RepoCard, CodeIntelligence, ...
+        ├── pages/            # Landing, Auth, Settings, Dashboard, RepoDetail, ...
         ├── context/          # AuthContext
         └── lib/              # api client, formatters
 ```
+
+`modules/intelligence/` holds: `languages.js` (grammar loading), `parse.js` (parsing and error reporting), `extract-javascript.js`, `extract-python.js`, `extract.js`, `chunker.js`, `analyze.js` (one file in, symbols and chunks out), `resolve.js`, `inventory.js`, `pipeline.js` (runs a whole repository), `intelligence.routes.js`, and the `check-*.js` and `*-dir.js` developer scripts.
 
 ---
 
@@ -270,6 +390,12 @@ Both env files must use port **5433**:
 ```bash
 # apps/api/.env
 DATABASE_URL=postgresql://orynt:orynt@localhost:5433/orynt
+SMTP_HOST=localhost
+SMTP_PORT=1025
+SMTP_SECURE=false
+SMTP_USER=
+SMTP_PASS=
+MAIL_FROM="Orynt <no-reply@orynt.local>"
 
 # apps/ai-service/.env
 DATABASE_URL=postgresql://orynt:orynt@localhost:5433/orynt
@@ -277,15 +403,17 @@ GEMINI_API_KEY=
 ```
 
 > Postgres uses host port **5433**, not 5432, so it never clashes with a PostgreSQL installed on your machine.
+>
+> **Email.** Locally, every email goes to **Mailpit**, a fake inbox at http://localhost:8025. Nothing is really sent. For real delivery, change only the `SMTP_*` values (Gmail app password, Resend, Brevo…).
 
 </details>
 
 ### Every time
 
 ```bash
-npm run infra:up            # start Postgres + Redis
-docker compose ps           # wait for "healthy"
-npm run migrate             # create tables (safe to repeat)
+npm run infra:up            # Postgres + Redis + Mailpit
+docker compose ps           # wait for postgres to say "healthy"
+npm run migrate             # create or update tables (safe to repeat)
 ```
 
 Then open four terminals:
@@ -297,7 +425,10 @@ Then open four terminals:
 | 👷 C: Worker | `npm run dev:worker` | `👷 Ingest worker listening on queue: repo-ingest` |
 | 🖥️ D: Frontend | `npm run dev:web` | `Local: http://localhost:5173/` |
 
-Open **http://localhost:5173**.
+| Open | For |
+|---|---|
+| http://localhost:5173 | The app |
+| http://localhost:8025 | Mailpit inbox (verification and reset emails) |
 
 ```bash
 # Verify
@@ -311,44 +442,89 @@ curl -s http://localhost:4000/api/health
 
 ---
 
+## 🧪 Developer checks
+
+Self-contained scripts that exercise each layer of the code intelligence engine. Run them from the repo root.
+
+| Command | What it verifies |
+|---|---|
+| `npm run intel:check -w apps/api` | Tree-sitter loads and parses with all four grammars |
+| `npm run intel:parse-check -w apps/api` | Extension mapping, syntax-error reporting, unusual files, scale |
+| `npm run intel:extract-check -w apps/api` | Symbols, signatures, docs, imports and their line numbers |
+| `npm run intel:chunk-check -w apps/api` | Chunk boundaries, size limits, merging, windowing, full coverage |
+| `npm run intel:store-check -w apps/api` | End to end against the real database: stored line references, incremental indexing, cascades |
+| `npm run intel:parse-dir -w apps/api` | Parses a real imported repo (newest, or pass a folder path) |
+| `npm run intel:extract-dir -w apps/api` | Extracts from a real repo and verifies every line range |
+| `npm run intel:chunk-dir -w apps/api` | Chunks a real repo and verifies every chunk against the file |
+
+`intel:store-check` needs Postgres running and creates and deletes its own temporary user, so it never touches your data.
+
+---
+
 ## 📡 API reference
 
 | Method | Endpoint | Auth | Description |
 |---|---|:---:|---|
 | `GET` | `/api/health` | | Status of API, Postgres, Redis and AI service |
-| `POST` | `/api/auth/register` | | Create an account |
-| `POST` | `/api/auth/login` | | Sign in |
+| `POST` | `/api/auth/register` | | Create an account and email a verification link |
+| `POST` | `/api/auth/verify-email` | | Spend the verification token and sign in |
+| `POST` | `/api/auth/resend-verification` | | Send a new verification link |
+| `POST` | `/api/auth/login` | | Sign in (verified accounts only) |
 | `POST` | `/api/auth/logout` | | Sign out |
 | `GET` | `/api/auth/me` | 🔒 | Current user |
+| `POST` | `/api/auth/forgot-password` | | Email a reset link |
+| `POST` | `/api/auth/reset-password` | | Set a new password with the token |
+| `POST` | `/api/auth/confirm-email-change` | | Apply a confirmed email change |
+| `GET` | `/api/account` | 🔒 | Profile, repo count, pending email |
+| `PATCH` | `/api/account` | 🔒 | Update name |
+| `POST` | `/api/account/password` | 🔒 | Change password |
+| `POST` | `/api/account/email` | 🔒 | Request an email change |
+| `POST` | `/api/account/logout-all` | 🔒 | Sign out other devices |
+| `POST` | `/api/account/delete` | 🔒 | Delete the account and all data |
 | `GET` | `/api/repos` | 🔒 | List your repositories |
 | `POST` | `/api/repos/github` | 🔒 | Import a public repo `{ url, branch? }` |
 | `POST` | `/api/repos/zip` | 🔒 | Upload a ZIP (multipart field `archive`) |
 | `GET` | `/api/repos/:id` | 🔒 | One repository (progress polling) |
-| `GET` | `/api/repos/:id/files` | 🔒 | Indexed files `?q=&limit=` |
+| `PATCH` | `/api/repos/:id` | 🔒 | Rename a repository |
+| `POST` | `/api/repos/:id/reindex` | 🔒 | Re-sync a GitHub repository |
 | `DELETE` | `/api/repos/:id` | 🔒 | Delete a repository and its data |
+| `GET` | `/api/repos/:id/files` | 🔒 | Indexed files `?q=&limit=` |
+| `GET` | `/api/repos/:id/intel` | 🔒 | Symbol and chunk summary, external packages |
+| `GET` | `/api/repos/:id/symbols` | 🔒 | Search symbols `?q=&kind=&path=` |
+| `GET` | `/api/repos/:id/imports` | 🔒 | Imports with resolved repo files |
+| `GET` | `/api/repos/:id/chunks` | 🔒 | Chunks with line ranges |
+| `GET` | `/api/repos/:id/code` | 🔒 | Real source lines `?path=&start=&end=` |
+| `POST` | `/api/repos/:id/reanalyze` | 🔒 | Rebuild intelligence from files on disk |
 
 ---
 
-## 🛡️ Security map
+## 🛡️ Security
 
 ```mermaid
 flowchart LR
-    REQ["Incoming request"] --> RL["⏱️ Rate limiting<br/>auth routes"]
+    REQ["Incoming request"] --> RL["⏱️ Rate limiting<br/>auth and sensitive routes"]
     RL --> V["✅ Zod validation<br/>every input"]
     V --> AU["🔑 JWT in httpOnly cookie<br/>sameSite=lax"]
-    AU --> OWN["👤 Every query scoped<br/>to your user id"]
+    AU --> VER["🔢 Session version checked<br/>against the database"]
+    VER --> OWN["👤 Every query scoped<br/>to your user id"]
     OWN --> SQL["🧱 Parameterized SQL<br/>no injection"]
 
     IMP["Import request"] --> URL["🔗 github.com URLs only<br/>branch cannot start with a dash"]
     URL --> GIT["🧪 git gets a minimal environment<br/>no secrets leak"]
     IMP --> ZIPG["📦 Zip-slip, symlink and<br/>size-limit protection"]
+    CODE["Code viewer"] --> INV["📂 Only paths in the repo<br/>inventory can be read"]
 ```
 
-- Passwords use bcrypt (cost 12), and login errors never reveal whether an email exists
-- Postgres and Redis listen on `127.0.0.1` only
+- Passwords use bcrypt (cost 12). Login errors and password-reset requests never reveal whether an email exists, and login timing is equalized
+- Verification, reset and email-change tokens are random, stored only as hashes, single-use and time-limited
+- Changing a password, resetting it or signing out everywhere bumps a session version, which revokes every older session immediately
+- Password change, email change and account deletion require the current password and are rate-limited per user
+- Changing an email also warns the old address
+- Postgres, Redis and Mailpit listen on `127.0.0.1` only
+- The server refuses to start with the placeholder JWT secret
 - Never commit `.env` files. Only `.env.example` is tracked
 
-**Known limitations:** only public GitHub repos work (private repos need GitHub OAuth). Logout clears the cookie but doesn't revoke the token server-side. There are no per-user disk quotas yet.
+**Known limitations:** only public GitHub repositories are supported (private repos need GitHub OAuth), and there are no per-user disk quotas yet.
 
 ---
 
@@ -366,8 +542,14 @@ flowchart LR
 | Repo stuck on "Queued" | The worker (Terminal C) isn't running |
 | "This repository is private or doesn't exist" | Only public repos work. Upload the project as a ZIP |
 | Clone timed out | The repo is very large. Upload it as a ZIP |
+| No verification email arrives | Locally, open http://localhost:8025. With real SMTP, check spam and the `SMTP_*` values, then restart the API |
+| `relation "code_symbols" does not exist` | Run `npm run migrate` |
+| `Incompatible language version` | Run `npm i web-tree-sitter@0.22.6 tree-sitter-wasms@0.1.11 -w apps/api` |
+| `tree-sitter-wasms is not installed` | Run `npm i web-tree-sitter@0.24.7 tree-sitter-wasms@0.1.12 -w apps/api` |
+| Repo shows 0 symbols | It may have no `.js`, `.ts`, `.tsx` or `.py` files. Check the language bar, or click **Analyze now** |
+| "Source files are no longer on disk" | Re-sync (GitHub) or upload the project again (ZIP) |
 | `JWT_SECRET must be at least 32 characters` | Set a real secret in `apps/api/.env` |
-| Blank browser page | Open the console. Usually a missing import or failed install |
+| Blank browser page | Open the console. Usually a missing import or a failed install |
 
 </details>
 
@@ -375,33 +557,21 @@ flowchart LR
 
 ## 🛣️ Roadmap
 
-```mermaid
-flowchart LR
-    S1["✅ Step 1<br/>Foundation<br/>auth · ingestion · UI"]:::done
-    S2["Step 2<br/>Code Intelligence<br/>Tree-sitter · symbols · chunks"]:::next
-    S3["Step 3<br/>Hybrid retrieval<br/>embeddings · pgvector"]
-    S4["Step 4<br/>AI Assistant<br/>answers with citations"]
-    S5["Step 5<br/>AI Debugging<br/>stack traces · patches"]
-    S6["Step 6<br/>Impact Explorer<br/>React Flow graphs"]
-    S7["Step 7<br/>Git Intelligence<br/>history · diffs"]
-    S1 --> S2 --> S3 --> S4 --> S5 --> S6 --> S7
-    classDef done fill:#14532d,stroke:#a3e635,color:#F8FAFC
-    classDef next fill:#1d2545,stroke:#22D3EE,color:#F8FAFC
-```
+Planned next, roughly in this order:
 
-- [x] **Step 1:** monorepo, auth, GitHub and ZIP ingestion, Orynt UI
-- [ ] **Step 2:** Code Intelligence Engine (Tree-sitter parsing, symbols, semantic chunks)
-- [ ] **Step 3:** Embeddings and hybrid retrieval (pgvector + keyword search)
-- [ ] **Step 4:** AI Codebase Assistant with source citations
-- [ ] **Step 5:** AI Debugging Engine (stack trace analysis, suggested patches)
-- [ ] **Step 6:** Dependency and Impact Explorer
-- [ ] **Step 7:** Git Intelligence
-- [ ] **Later:** private repos via GitHub OAuth, PR reviews, test generation, Docker + Nginx deployment
+- **Hybrid retrieval:** embeddings stored in pgvector, combined with the existing keyword index
+- **AI codebase assistant:** repository-aware answers that cite exact files and lines
+- **AI debugging:** stack trace analysis, root cause investigation and suggested patches
+- **Dependency and impact explorer:** interactive graphs built from the resolved imports
+- **Git intelligence:** commit history, diffs and change summaries
+- **More languages:** additional Tree-sitter grammars and TypeScript path-alias resolution
+- **Private repositories:** GitHub OAuth
+- **Deployment:** production Docker images and Nginx, hosted Postgres and Redis
 
 ---
 
 <div align="center">
 
-**Orynt** · built step by step 🧭
+**Orynt** · never lose your way 🧭
 
 </div>
