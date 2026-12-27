@@ -10,6 +10,7 @@ import authRoutes from "./modules/auth/auth.routes.js";
 import repoRoutes from "./modules/repos/repos.routes.js";
 import { ingestQueue } from "./queue/queue.js";
 import accountRoutes from "./modules/account/account.routes.js";
+import searchRoutes from "./modules/search/search.routes.js";
 import intelligenceRoutes from "./modules/intelligence/intelligence.routes.js";
 
 export const app = express();
@@ -40,6 +41,7 @@ app.use("/api/auth", authRoutes);
 app.use("/api/account", accountRoutes);
 app.use("/api/repos", repoRoutes);
 app.use("/api/repos", intelligenceRoutes);
+app.use("/api/repos", searchRoutes);
 
 app.use((_req, res) => res.status(404).json({ error: "Not found" }));
 app.use(errorHandler);

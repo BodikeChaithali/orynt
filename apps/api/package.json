@@ -14,7 +14,9 @@
     "intel:extract-dir": "node src/modules/intelligence/extract-dir.js",
     "intel:chunk-check": "node src/modules/intelligence/check-chunk.js",
     "intel:chunk-dir": "node src/modules/intelligence/chunk-dir.js",
-    "intel:store-check": "node src/modules/intelligence/check-store.js"
+    "intel:store-check": "node src/modules/intelligence/check-store.js",
+    "search:check": "node src/modules/search/check-search.js",
+    "search:cli": "node src/modules/search/search-cli.js"
   },
   "dependencies": {
     "adm-zip": "^0.6.1",
