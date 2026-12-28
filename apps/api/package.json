@@ -16,7 +16,9 @@
     "intel:chunk-dir": "node src/modules/intelligence/chunk-dir.js",
     "intel:store-check": "node src/modules/intelligence/check-store.js",
     "search:check": "node src/modules/search/check-search.js",
-    "search:cli": "node src/modules/search/search-cli.js"
+    "search:cli": "node src/modules/search/search-cli.js",
+    "embed:check": "node src/modules/embeddings/check-embeddings.js",
+    "embed:cli": "node src/modules/embeddings/embed-cli.js"
   },
   "dependencies": {
     "adm-zip": "^0.6.1",

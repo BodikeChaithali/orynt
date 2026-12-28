@@ -10,6 +10,7 @@ import { scanRepository } from "../modules/repos/ingestion/walker.js";
 import { extractZip } from "../modules/repos/ingestion/zip.js";
 import { redisConnection } from "../queue/connection.js";
 import { INGEST_QUEUE } from "../queue/queue.js";
+import { runEmbeddingStage } from "../modules/embeddings/embed-repo.js";
 
 async function setProgress(id, status, progress) {
   await pool.query(
@@ -26,6 +27,20 @@ async function processJob(job) {
   const { rows } = await pool.query(`SELECT * FROM repositories WHERE id = $1`, [id]);
   const repo = rows[0];
   if (!repo) return; // deleted while queued
+  // Embeddings only (the "Retry semantic indexing" path): chunks are already stored
+  if (job.data.mode === "embed") {
+    await setProgress(id, "indexing", 5);
+    const emb = await runEmbeddingStage({
+      repositoryId: id,
+      onProgress: (done, total) => setProgress(id, "indexing", 5 + Math.round((done / Math.max(total, 1)) * 94)),
+    });
+    await pool.query(
+      `UPDATE repositories SET status = 'ready', progress = 100, error = NULL,
+         embedded_count = $2, embedding_model = $3, embedding_error = $4, updated_at = now() WHERE id = $1`,
+      [id, emb.count, emb.model, emb.error],
+    );
+    return;
+  }
 
   const dest = repoPath(id);
 
@@ -67,7 +82,13 @@ async function processJob(job) {
       repositoryId: id,
       root: dest,
       force,
-      onProgress: (done, total) => setProgress(id, "parsing", 60 + Math.round((done / total) * 35)),
+      onProgress: (done, total) => setProgress(id, "parsing", 60 + Math.round((done / total) * 28)),
+    });
+    // ── Stage 3b: embeddings (a failure here never fails the import) ──
+    await setProgress(id, "indexing", 90);
+    const emb = await runEmbeddingStage({
+      repositoryId: id,
+      onProgress: (done, total) => setProgress(id, "indexing", 90 + Math.round((done / Math.max(total, 1)) * 9)),
     });
 
     // ── Stage 4: finish ──
@@ -83,9 +104,10 @@ async function processJob(job) {
       `UPDATE repositories
        SET status = 'ready', progress = 100, error = NULL, commit_sha = $2,
            file_count = $3, total_bytes = $4, language_stats = $5::jsonb,
-           symbol_count = $6, chunk_count = $7, import_count = $8, updated_at = now()
+           symbol_count = $6, chunk_count = $7, import_count = $8,
+           embedded_count = $9, embedding_model = $10, embedding_error = $11, updated_at = now()
        WHERE id = $1`,
-      [id, commitSha, files.length, totalBytes, JSON.stringify(stats), totals.symbols, totals.chunks, totals.imports],
+      [id, commitSha, files.length, totalBytes, JSON.stringify(stats), totals.symbols, totals.chunks, totals.imports, emb.count, emb.model, emb.error],
     );
   } catch (err) {
     await pool.query(

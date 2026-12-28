@@ -137,7 +137,11 @@ export default function CodeIntelligence({ repo, onRebuild }) {
       </div>
 
       {error && <p className="mb-4 rounded-lg border border-ember/20 bg-ember/5 p-3 text-sm text-ember">{error}</p>}
-
+      {repo.embeddingError && (
+        <p className="mb-4 rounded-lg border border-yellow-400/20 bg-yellow-400/5 p-3 text-xs text-yellow-200">
+          Semantic indexing is incomplete: {repo.embeddingError}
+        </p>
+      )}
       {intel?.errors?.length > 0 && (
         <div className="mb-4 rounded-lg border border-yellow-400/20 bg-yellow-400/5 p-3 text-xs text-yellow-200">
           {intel.errors.map((e) => (
