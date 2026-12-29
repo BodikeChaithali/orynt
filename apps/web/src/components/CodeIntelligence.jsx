@@ -18,7 +18,7 @@ const KIND_STYLE = {
 const kindClass = (k) => KIND_STYLE[k] ?? "text-slate-300 bg-white/5";
 
 /** Shows a symbol's real source lines, with the symbol's own range highlighted. */
-function CodeViewer({ repoId, symbol }) {
+export function CodeViewer({ repoId, symbol }) {
   const [data, setData] = useState(null);
   const [error, setError] = useState(null);
   const [copied, setCopied] = useState(false);

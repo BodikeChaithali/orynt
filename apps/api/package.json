@@ -18,7 +18,9 @@
     "search:check": "node src/modules/search/check-search.js",
     "search:cli": "node src/modules/search/search-cli.js",
     "embed:check": "node src/modules/embeddings/check-embeddings.js",
-    "embed:cli": "node src/modules/embeddings/embed-cli.js"
+    "embed:cli": "node src/modules/embeddings/embed-cli.js",
+    "hybrid:check": "node src/modules/search/check-hybrid.js",
+    "hybrid:cli": "node src/modules/search/hybrid-cli.js"
   },
   "dependencies": {
     "adm-zip": "^0.6.1",

@@ -9,6 +9,7 @@ import SpotlightCard from "../components/SpotlightCard";
 import StatusPill from "../components/StatusPill";
 import { api, ApiError } from "../lib/api";
 import { formatBytes, langColor } from "../lib/format";
+import CodeSearch from "../components/CodeSearch";
 
 function RenameTitle({ repo, onSaved }) {
   const [editing, setEditing] = useState(false);
@@ -96,6 +97,13 @@ export default function RepoDetail() {
     setReloadKey((k) => k + 1);
   };
 
+  // Starts semantic indexing in the worker, then restarts polling so progress shows live
+  const startEmbedding = async () => {
+    await api.post(`/repos/${id}/embed`);
+    setFiles([]);
+    setReloadKey((k) => k + 1);
+  };
+
   const filtered = useMemo(() => {
     const q = search.toLowerCase();
     return files.filter((f) => f.path.toLowerCase().includes(q)).slice(0, 300);
@@ -152,6 +160,7 @@ export default function RepoDetail() {
                 <LanguageBar stats={repo.languageStats} showLegend />
               </SpotlightCard>
 
+              <CodeSearch repo={repo} onEmbed={startEmbedding} />
               <CodeIntelligence repo={repo} onRebuild={rebuild} />
 
               <SpotlightCard className="p-6">
