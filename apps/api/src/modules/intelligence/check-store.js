@@ -106,8 +106,8 @@ async function main() {
     check("express stays external (null)", find("express")?.resolved_path === null && find("express").is_relative === false);
     check(".util resolves to app/util.py", find(".util")?.resolved_path === "app/util.py", JSON.stringify(find(".util")));
 
-    const md = await query(`SELECT count(*)::int AS n FROM code_chunks c JOIN repository_files f ON f.id = c.file_id WHERE f.path = 'README.md'`);
-    const json = await query(`SELECT count(*)::int AS n FROM code_chunks c JOIN repository_files f ON f.id = c.file_id WHERE f.path = 'data.json'`);
+    const md = await query(`SELECT count(*)::int AS n FROM code_chunks c JOIN repository_files f ON f.id = c.file_id WHERE c.repository_id = $1 AND f.path = 'README.md'`, [repoId]);
+    const json = await query(`SELECT count(*)::int AS n FROM code_chunks c JOIN repository_files f ON f.id = c.file_id WHERE c.repository_id = $1 AND f.path = 'data.json'`, [repoId]);
     check("Markdown is chunked, JSON is not", md[0].n === 1 && json[0].n === 0);
 
     const kw = await query(`SELECT count(*)::int AS n FROM code_chunks WHERE repository_id = $1 AND tsv @@ plainto_tsquery('simple', 'helper')`, [repoId]);

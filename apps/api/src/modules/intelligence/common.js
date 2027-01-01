@@ -77,3 +77,28 @@ export function leadingComment(node, types = COMMENT) {
   if (!parts.length) return null;
   return { text: cleanComment(parts.join("\n")), startLine: top + 1 };
 }
+
+/** The innermost symbol whose line range contains `line` (a method wins over its class). */
+export function enclosingSymbol(symbols, line) {
+  let best = null;
+  for (const s of symbols) {
+    if (line < s.startLine || line > s.endLine) continue;
+    const span = s.endLine - s.startLine;
+    if (!best) { best = s; continue; }
+    const bestSpan = best.endLine - best.startLine;
+    if (span < bestSpan || (span === bestSpan && s.parentId)) best = s;
+  }
+  return best;
+}
+
+/** Merges identical references (same source symbol, kind, qualifier and name) into one row with a count. */
+export function dedupeRelations(list, max = 1500) {
+  const map = new Map();
+  for (const r of list) {
+    const key = `${r.kind}|${r.fromSymbolId ?? ""}|${r.qualifier ?? ""}|${r.name}`;
+    const existing = map.get(key);
+    if (existing) existing.count++;
+    else if (map.size < max) map.set(key, { ...r, count: 1 });
+  }
+  return [...map.values()];
+}

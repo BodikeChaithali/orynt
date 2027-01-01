@@ -10,14 +10,14 @@ export const NO_CHUNK_LANGUAGES = new Set(["Other", "JSON", "XML"]);
 const flag = (node, key) => (typeof node[key] === "function" ? node[key]() : Boolean(node[key]));
 
 /**
- * Analyzes one file: symbols + imports + chunks. Never throws.
+ * Analyzes one file: symbols + imports + relations (calls, extends) + chunks. Never throws.
  *   status "ok" / "errors"  → parsed (errors = syntax errors, results are best-effort)
  *   status "failed"         → the parser crashed; chunks fall back to line-based
  *   status "skipped"        → no grammar for this file; chunks are line-based (or none for data files)
  */
 export async function analyzeFile({ path, language, source }) {
   const grammar = grammarFor(path);
-  const out = { path, grammar, status: "skipped", error: null, symbols: [], imports: [], chunks: [], lineCount: 0 };
+  const out = { path, grammar, status: "skipped", error: null, symbols: [], imports: [], relations: [], chunks: [], lineCount: 0 };
 
   if (grammar) {
     try {
@@ -30,7 +30,15 @@ export async function analyzeFile({ path, language, source }) {
           lineCount: lines.length,
         };
       });
-      return { ...out, status: r.hasErrors ? "errors" : "ok", symbols: r.symbols, imports: r.imports, chunks: r.chunks, lineCount: r.lineCount };
+      return {
+        ...out,
+        status: r.hasErrors ? "errors" : "ok",
+        symbols: r.symbols,
+        imports: r.imports,
+        relations: r.relations,
+        chunks: r.chunks,
+        lineCount: r.lineCount,
+      };
     } catch (err) {
       out.status = "failed";
       out.error = String(err.message ?? err).slice(0, 200);

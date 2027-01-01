@@ -20,7 +20,9 @@
     "embed:check": "node src/modules/embeddings/check-embeddings.js",
     "embed:cli": "node src/modules/embeddings/embed-cli.js",
     "hybrid:check": "node src/modules/search/check-hybrid.js",
-    "hybrid:cli": "node src/modules/search/hybrid-cli.js"
+    "hybrid:cli": "node src/modules/search/hybrid-cli.js",
+    "deps:check": "node src/modules/intelligence/check-relations.js",
+    "deps:cli": "node src/modules/intelligence/deps-cli.js"    
   },
   "dependencies": {
     "adm-zip": "^0.6.1",

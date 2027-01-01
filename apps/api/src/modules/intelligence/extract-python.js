@@ -1,10 +1,34 @@
-import { hasToken, leadingComment, lineRange, newId, signatureOf, walk } from "./common.js";
+import { dedupeRelations, enclosingSymbol, hasToken, leadingComment, lineRange, newId, signatureOf, walk } from "./common.js";
 
 const SKIP_IN_SCAN = new Set(["string", "comment"]);
+
+// Built-in functions are never repository code, so they are not stored
+const BUILTINS = new Set([
+  "print", "len", "range", "str", "int", "float", "bool", "list", "dict", "set", "tuple", "frozenset", "bytes",
+  "isinstance", "issubclass", "super", "open", "enumerate", "zip", "map", "filter", "sorted", "reversed", "min",
+  "max", "sum", "any", "all", "abs", "round", "getattr", "setattr", "hasattr", "delattr", "type", "repr", "id",
+  "iter", "next", "format", "input", "hash", "vars", "dir", "callable", "property", "staticmethod", "classmethod",
+  "Exception", "ValueError", "TypeError", "KeyError", "RuntimeError", "NotImplementedError",
+]);
+
+/** { name, qualifier } for a callee or base-class node, or null when it is not a plain name. */
+function pyRef(n) {
+  if (n.type === "identifier") return { name: n.text, qualifier: null };
+  if (n.type === "attribute") {
+    const obj = n.childForFieldName("object");
+    const attr = n.childForFieldName("attribute");
+    if (!obj || !attr) return null;
+    if (obj.type === "identifier") return { name: attr.text, qualifier: obj.text };
+    if (obj.type === "call" && obj.childForFieldName("function")?.text === "super") return { name: attr.text, qualifier: "super" };
+  }
+  return null; // a.b.c() and f().g() are too dynamic to trace
+}
 
 export function extractPython(root, lines) {
   const symbols = [];
   const imports = [];
+  const heritageRefs = [];
+  const calls = [];
 
   function docstring(defNode) {
     const first = defNode.childForFieldName("body")?.namedChildren[0];
@@ -47,6 +71,10 @@ export function extractPython(root, lines) {
     const name = def.childForFieldName("name")?.text;
     if (!name) return;
     const cls = add({ name, kind: "class", defNode: def, rangeNode, decorators, parent });
+    for (const base of def.childForFieldName("superclasses")?.namedChildren ?? []) {
+      const ref = pyRef(base); // keyword arguments (metaclass=...) and subscripts (Generic[T]) are skipped
+      if (ref) heritageRefs.push({ kind: "extends", fromSymbolId: cls.id, name: ref.name, qualifier: ref.qualifier, line: base.startPosition.row + 1 });
+    }
     for (const m of def.childForFieldName("body")?.namedChildren ?? []) visit(m, cls);
   }
 
@@ -82,28 +110,51 @@ export function extractPython(root, lines) {
 
   for (const node of root.namedChildren) visit(node);
 
-  // imports anywhere in the file (including inside functions and try/except)
+  // imports and calls anywhere in the file (including inside functions and try/except)
   for (const node of walk(root, SKIP_IN_SCAN)) {
     if (node.type === "import_statement") {
       for (const c of node.namedChildren) {
-        const target = c.type === "aliased_import" ? c.childForFieldName("name") : c.type === "dotted_name" ? c : null;
-        if (target) imports.push({ kind: "import", source: target.text, names: [], line: node.startPosition.row + 1 });
+        let target = null;
+        let alias = null;
+        if (c.type === "aliased_import") {
+          target = c.childForFieldName("name");
+          alias = c.childForFieldName("alias");
+        } else if (c.type === "dotted_name") target = c;
+        if (!target) continue;
+        const bindings = [];
+        if (alias) bindings.push({ imported: "*", local: alias.text });
+        else if (!target.text.includes(".")) bindings.push({ imported: "*", local: target.text });
+        imports.push({ kind: "import", source: target.text, names: [], bindings, line: node.startPosition.row + 1 });
       }
     } else if (node.type === "import_from_statement") {
       const mod = node.childForFieldName("module_name");
       if (!mod) continue;
       const names = [];
+      const bindings = [];
       for (const c of node.namedChildren) {
         if (c.startIndex === mod.startIndex) continue;
-        if (c.type === "dotted_name") names.push(c.text);
-        else if (c.type === "aliased_import") {
+        if (c.type === "dotted_name") {
+          names.push(c.text);
+          bindings.push({ imported: c.text, local: c.text });
+        } else if (c.type === "aliased_import") {
           const n = c.childForFieldName("name");
-          if (n) names.push(n.text);
+          const al = c.childForFieldName("alias");
+          if (n) {
+            names.push(n.text);
+            bindings.push({ imported: n.text, local: al ? al.text : n.text });
+          }
         } else if (c.type === "wildcard_import") names.push("*");
       }
-      imports.push({ kind: "from-import", source: mod.text, names, line: node.startPosition.row + 1 });
+      imports.push({ kind: "from-import", source: mod.text, names, bindings, line: node.startPosition.row + 1 });
+    } else if (node.type === "call") {
+      const fn = node.childForFieldName("function");
+      const ref = fn ? pyRef(fn) : null;
+      if (!ref) continue;
+      if (!ref.qualifier && BUILTINS.has(ref.name)) continue;
+      calls.push({ kind: "calls", name: ref.name, qualifier: ref.qualifier, line: node.startPosition.row + 1 });
     }
   }
 
-  return { symbols, imports };
+  const attributed = calls.map((c) => ({ ...c, fromSymbolId: enclosingSymbol(symbols, c.line)?.id ?? null }));
+  return { symbols, imports, relations: dedupeRelations([...heritageRefs, ...attributed]) };
 }

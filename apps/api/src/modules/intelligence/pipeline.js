@@ -2,10 +2,11 @@ import fs from "node:fs/promises";
 import path from "node:path";
 import { pool } from "../../db/pool.js";
 import { analyzeFile } from "./analyze.js";
+import { resolveRepoRelations } from "./relations.js";
 import { resolveImport } from "./resolve.js";
 
 /** Bump whenever extraction or chunking logic changes: every file is then re-analyzed. */
-export const PARSE_VERSION = 1;
+export const PARSE_VERSION = 2;
 
 const BATCH_FILES = 50;
 const BATCH_ROWS = 500;
@@ -29,9 +30,10 @@ async function saveBatch(repositoryId, results) {
   try {
     await client.query("BEGIN");
     const fileIds = results.map((r) => r.file.id);
-    await client.query(`DELETE FROM code_chunks  WHERE file_id = ANY($1::uuid[])`, [fileIds]);
-    await client.query(`DELETE FROM code_symbols WHERE file_id = ANY($1::uuid[])`, [fileIds]);
-    await client.query(`DELETE FROM code_imports WHERE file_id = ANY($1::uuid[])`, [fileIds]);
+    await client.query(`DELETE FROM code_relations WHERE file_id = ANY($1::uuid[])`, [fileIds]);
+    await client.query(`DELETE FROM code_chunks    WHERE file_id = ANY($1::uuid[])`, [fileIds]);
+    await client.query(`DELETE FROM code_symbols   WHERE file_id = ANY($1::uuid[])`, [fileIds]);
+    await client.query(`DELETE FROM code_imports   WHERE file_id = ANY($1::uuid[])`, [fileIds]);
 
     const symbolRows = results.flatMap((r) =>
       r.symbols.map((s) => ({
@@ -55,16 +57,16 @@ async function saveBatch(repositoryId, results) {
 
     const importRows = results.flatMap((r) =>
       r.imports.map((i) => ({
-        file_id: r.file.id, kind: i.kind, source: i.source, names: i.names,
+        file_id: r.file.id, kind: i.kind, source: i.source, names: i.names, bindings: i.bindings ?? [],
         is_relative: i.source.startsWith("."), line: i.line,
       })),
     );
     for (const rows of slices(importRows, BATCH_ROWS)) {
       await client.query(
-        `INSERT INTO code_imports (repository_id, file_id, kind, source, names, is_relative, line)
-         SELECT $2::uuid, t.file_id, t.kind, t.source, t.names, t.is_relative, t.line
+        `INSERT INTO code_imports (repository_id, file_id, kind, source, names, bindings, is_relative, line)
+         SELECT $2::uuid, t.file_id, t.kind, t.source, t.names, t.bindings, t.is_relative, t.line
          FROM jsonb_to_recordset($1::jsonb) AS t(file_id uuid, kind text, source text, names jsonb,
-              is_relative boolean, line int)`,
+              bindings jsonb, is_relative boolean, line int)`,
         [JSON.stringify(rows), repositoryId],
       );
     }
@@ -85,6 +87,23 @@ async function saveBatch(repositoryId, results) {
          FROM jsonb_to_recordset($1::jsonb) AS t(file_id uuid, symbol_id uuid, chunk_index int, kind text,
               title text, start_line int, end_line int, content text, content_hash text,
               char_count int, token_estimate int)`,
+        [JSON.stringify(rows), repositoryId],
+      );
+    }
+
+    // raw references; the links to their targets are filled in afterwards by resolveRepoRelations
+    const relationRows = results.flatMap((r) =>
+      (r.relations ?? []).map((x) => ({
+        file_id: r.file.id, from_symbol_id: x.fromSymbolId, kind: x.kind, name: x.name,
+        qualifier: x.qualifier, line: x.line, ref_count: x.count ?? 1,
+      })),
+    );
+    for (const rows of slices(relationRows, BATCH_ROWS)) {
+      await client.query(
+        `INSERT INTO code_relations (repository_id, file_id, from_symbol_id, kind, name, qualifier, line, ref_count)
+         SELECT $2::uuid, t.file_id, t.from_symbol_id, t.kind, t.name, t.qualifier, t.line, t.ref_count
+         FROM jsonb_to_recordset($1::jsonb) AS t(file_id uuid, from_symbol_id uuid, kind text, name text,
+              qualifier text, line int, ref_count int)`,
         [JSON.stringify(rows), repositoryId],
       );
     }
@@ -133,8 +152,8 @@ async function resolveRepoImports(repositoryId) {
 
 /**
  * Analyzes every file that is new, changed, or was analyzed by an older parser version
- * (or all files when `force` is true), saves the results, and returns the repository totals.
- * Unchanged files are skipped: that is incremental indexing.
+ * (or all files when `force` is true), saves the results, links imports and relations across
+ * files, and returns the repository totals. Unchanged files are skipped: incremental indexing.
  */
 export async function runIntelligence({ repositoryId, root, force = false, onProgress }) {
   const { rows: pending } = await pool.query(
@@ -158,7 +177,7 @@ export async function runIntelligence({ repositoryId, root, force = false, onPro
       try {
         source = await fs.readFile(path.join(root, file.path), "utf8");
       } catch (err) {
-        results.push({ file, symbols: [], imports: [], chunks: [], note: `Could not read file (${err.code ?? "error"})` });
+        results.push({ file, symbols: [], imports: [], relations: [], chunks: [], note: `Could not read file (${err.code ?? "error"})` });
         continue;
       }
       const analysis = await analyzeFile({ path: file.path, language: file.language, source });
@@ -171,6 +190,7 @@ export async function runIntelligence({ repositoryId, root, force = false, onPro
   }
 
   await resolveRepoImports(repositoryId);
+  const links = await resolveRepoRelations(repositoryId); // always re-run: a changed file can affect others
 
   const { rows: [totals] } = await pool.query(
     `SELECT
@@ -179,5 +199,5 @@ export async function runIntelligence({ repositoryId, root, force = false, onPro
        (SELECT count(*) FROM code_imports WHERE repository_id = $1)::int AS imports`,
     [repositoryId],
   );
-  return { ...totals, analyzed: pending.length, total };
+  return { ...totals, relations: links.relations, resolvedRelations: links.resolved, fileDependencies: links.fileDependencies, analyzed: pending.length, total };
 }
