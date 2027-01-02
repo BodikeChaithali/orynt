@@ -22,7 +22,8 @@
     "hybrid:check": "node src/modules/search/check-hybrid.js",
     "hybrid:cli": "node src/modules/search/hybrid-cli.js",
     "deps:check": "node src/modules/intelligence/check-relations.js",
-    "deps:cli": "node src/modules/intelligence/deps-cli.js"    
+    "deps:cli": "node src/modules/intelligence/deps-cli.js",
+    "graph:check": "node src/modules/graph/check-graph.js"
   },
   "dependencies": {
     "adm-zip": "^0.6.1",

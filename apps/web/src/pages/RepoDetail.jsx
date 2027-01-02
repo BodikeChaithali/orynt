@@ -10,6 +10,7 @@ import StatusPill from "../components/StatusPill";
 import { api, ApiError } from "../lib/api";
 import { formatBytes, langColor } from "../lib/format";
 import CodeSearch from "../components/CodeSearch";
+import DependencyGraph from "../components/DependencyGraph";
 
 function RenameTitle({ repo, onSaved }) {
   const [editing, setEditing] = useState(false);
@@ -160,6 +161,7 @@ export default function RepoDetail() {
                 <LanguageBar stats={repo.languageStats} showLegend />
               </SpotlightCard>
 
+              <DependencyGraph repo={repo} />
               <CodeSearch repo={repo} onEmbed={startEmbedding} />
               <CodeIntelligence repo={repo} onRebuild={rebuild} />
 
