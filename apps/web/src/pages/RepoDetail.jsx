@@ -4,13 +4,13 @@ import { useEffect, useMemo, useState } from "react";
 import { Link, useParams } from "react-router-dom";
 import AppShell from "../components/AppShell";
 import CodeIntelligence from "../components/CodeIntelligence";
+import CodeSearch from "../components/CodeSearch";
+import DependencyGraph from "../components/DependencyGraph";
 import LanguageBar from "../components/LanguageBar";
 import SpotlightCard from "../components/SpotlightCard";
 import StatusPill from "../components/StatusPill";
 import { api, ApiError } from "../lib/api";
 import { formatBytes, langColor } from "../lib/format";
-import CodeSearch from "../components/CodeSearch";
-import DependencyGraph from "../components/DependencyGraph";
 
 function RenameTitle({ repo, onSaved }) {
   const [editing, setEditing] = useState(false);
@@ -196,7 +196,7 @@ export default function RepoDetail() {
               </SpotlightCard>
 
               <div className="rounded-2xl border border-dashed border-pulse/30 bg-pulse/5 p-6 text-sm text-slate-400">
-                🧠 <b className="text-pulse">Next up:</b> embeddings and hybrid search will turn these chunks into answers with citations.
+                🧠 <b className="text-pulse">Next up:</b> an AI assistant that answers questions about this codebase, citing exact files and lines.
               </div>
             </>
           )}

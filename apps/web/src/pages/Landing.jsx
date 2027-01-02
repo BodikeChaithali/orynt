@@ -12,10 +12,10 @@ import { useAuth } from "../context/AuthContext";
 
 const MODULES = [
   { icon: GitBranch, title: "Repository Management", desc: "Import from GitHub or ZIP. Every repo is indexed and versioned.", live: true, tint: "text-trace" },
-  { icon: Cpu, title: "Code Intelligence Engine", desc: "Tree-sitter ASTs, symbol extraction and semantic code chunks.", live: false, tint: "text-pulse" },
+  { icon: Cpu, title: "Code Intelligence Engine", desc: "Tree-sitter ASTs, symbol extraction and semantic code chunks.", live: true, tint: "text-pulse" },
   { icon: MessageSquare, title: "AI Codebase Assistant", desc: "Ask anything. Hybrid RAG answers with file and line citations.", live: false, tint: "text-electric" },
   { icon: Bug, title: "AI Debugging Engine", desc: "Paste a stack trace, get root cause analysis and a suggested patch.", live: false, tint: "text-trace" },
-  { icon: Network, title: "Dependency & Impact Explorer", desc: "Interactive graphs that show what breaks if you change this.", live: false, tint: "text-pulse" },
+  { icon: Network, title: "Dependency & Impact Explorer", desc: "Interactive graphs that show what breaks if you change this.", live: true, tint: "text-pulse" },
   { icon: History, title: "Git Intelligence", desc: "Commit history, diffs and change summaries that explain why.", live: false, tint: "text-electric" },
 ];
 
